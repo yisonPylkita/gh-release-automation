@@ -5,36 +5,35 @@ on:
 
 name: Upload Release Asset
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Upload Release Asset
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
-      - id: 'compile'
-        uses: heroku/rust-cargo-musl-action@v1
+        uses: actions/checkout@v7
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          command: 'build'
+          target: x86_64-unknown-linux-musl
+      - name: Install musl tools
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build release binary
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+        run: cargo build --release --target x86_64-unknown-linux-musl
       - run: |
-          zip --junk-paths taplo-dummy-x86_64-unknown-linux-musl ${{ steps.compile.outputs.release-dir }}/taplo-dummy
+          zip --junk-paths taplo-dummy-x86_64-unknown-linux-musl target/x86_64-unknown-linux-musl/release/taplo-dummy
       - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
+        uses: softprops/action-gh-release@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tag_name: ${{ github.ref }}
-          release_name: Release ${{ github.ref }}
+          name: Release ${{ github.ref }}
           draft: false
           prerelease: false
-      - name: Upload Release Asset
-        id: upload-release-asset 
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./taplo-dummy-x86_64-unknown-linux-musl.zip
-          asset_name: taplo-dummy-x86_64-unknown-linux-musl.zip
-          asset_content_type: application/zip
+          files: ./taplo-dummy-x86_64-unknown-linux-musl.zip
